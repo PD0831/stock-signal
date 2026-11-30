@@ -1,15 +1,13 @@
 {
-  "updated_at": "2026-11-29 09:55 UTC",
+  "updated_at": "2026-11-30 11:11 UTC",
   "universe": "spy_holdings",
   "counting_method": "constituent_security_ticker",
   "share_class_policy": "GOOG and GOOGL counted separately",
   "price_basis": "regular_close_not_dividend_adjusted",
   "expected_symbols": 503,
-  "symbols": 502,
-  "missing_symbols": [
-    "STE"
-  ],
-  "rows": 249505,
+  "symbols": 503,
+  "missing_symbols": [],
+  "rows": 250005,
   "date_min": "2024-11-29",
   "date_max": "2026-11-27",
   "universe_source": "spdr_spy_holdings_xlsx",
