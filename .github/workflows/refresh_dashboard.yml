@@ -4,7 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: 'Run now, ignoring the NYSE calendar gate (unforced dispatches are skipped)'
+        description: 'Run now, ignoring the NYSE calendar gate'
+        type: boolean
+        default: false
+      gated:
+        description: 'External scheduler: run, but only inside the NYSE calendar gate'
         type: boolean
         default: false
   schedule:
@@ -22,9 +26,11 @@ concurrency:
 
 jobs:
   build:
-    # Unforced workflow_dispatch (e.g. an external 24/7 cron hitting the API) is skipped
-    # at job level, so it never starts a runner and costs no Actions minutes.
-    if: github.event_name == 'schedule' || inputs.force
+    # GitHub's schedule is unreliable here (often one delayed run a day), so the
+    # punctual trigger is an external scheduler dispatching with gated=true during
+    # market hours. A bare dispatch (neither input) is skipped at job level: it never
+    # starts a runner and costs no Actions minutes.
+    if: github.event_name == 'schedule' || inputs.force || inputs.gated
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

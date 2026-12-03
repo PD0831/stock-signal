@@ -27,10 +27,21 @@ GitHub 的 `schedule` 是尽力执行，并不保证 15 分钟准时运行；Yah
 
 现在的规则：
 
-- 只有 GitHub `schedule` 会真正计算：交易日每 30 分钟一次，每月约 1,300 分钟。
-- 不带 `force` 的 `workflow_dispatch`（例如外部定时器）在 job 级别直接跳过，不启动 runner，不消耗分钟。**请在 cron-job.org 停用该任务**，避免产生大量空运行记录。
-- 人工恢复：Actions 页面 **Run workflow → main** 并勾选 `force`。
-- 如需恢复 15 分钟频率：将仓库设为公开（标准 runner 免费不限分钟），或在 Billing 里为 Actions 设置付费预算。
+- GitHub 自带 `schedule` 在本仓库极不可靠（2026-11 底实测每天只触发约一次，且常在盘外），只作兜底。
+- 准时触发靠 cron-job.org，**请求体必须带 `gated`**，并只在交易时段调用（见下）：
+
+```text
+POST https://api.github.com/repos/PD0831/stock-signal/actions/workflows/refresh_dashboard.yml/dispatches
+Authorization: Bearer <保存在定时器密钥库中的令牌>
+Accept: application/vnd.github+json
+
+{"ref":"main","inputs":{"gated":"true"}}
+```
+
+  cron-job.org 时间表：周一至周五，UTC 13–21 点，每小时第 7、37 分（每 30 分钟，约 1,300 分钟/月）。`gated` 运行仍受 NYSE 日历门禁约束（节假日、盘前盘后只花 1 分钟就退出）。
+- 不带任何参数的 `workflow_dispatch` 在 job 级别直接跳过，不启动 runner，不消耗分钟。
+- 人工恢复：Actions 页面 **Run workflow → main** 并勾选 `force`（绕过门禁）。
+- 如需 15 分钟频率：将仓库设为公开（标准 runner 免费不限分钟），或在 Billing 里为 Actions 设置付费预算。
 
 ## 本地运行
 

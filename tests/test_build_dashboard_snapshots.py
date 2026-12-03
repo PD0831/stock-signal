@@ -269,7 +269,9 @@ def test_refresh_workflow_separates_read_only_build_from_write_publish():
     gate = next(step for step in build["steps"] if step.get("id") == "market-hours")
     assert gate["env"] == {"FORCE_REFRESH": "${{ inputs.force }}"}
     assert workflow["on"]["schedule"] == [{"cron": "7,37 13-21 * * 1-5"}]
-    assert build["if"] == "github.event_name == 'schedule' || inputs.force"
+    assert build["if"] == "github.event_name == 'schedule' || inputs.force || inputs.gated"
+    gated = workflow["on"]["workflow_dispatch"]["inputs"]["gated"]
+    assert gated["type"] == "boolean" and gated["default"] is False
     assert workflow["concurrency"] == {
         "group": "mvs-dashboard-refresh-${{ github.ref }}",
         "cancel-in-progress": False,
