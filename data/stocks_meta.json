@@ -1,18 +1,20 @@
 {
-  "updated_at": "2026-12-04 02:54 UTC",
+  "updated_at": "2026-12-05 10:17 UTC",
   "universe": "spy_holdings",
   "counting_method": "constituent_security_ticker",
   "share_class_policy": "GOOG and GOOGL counted separately",
   "price_basis": "regular_close_not_dividend_adjusted",
-  "expected_symbols": 502,
+  "expected_symbols": 503,
   "symbols": 502,
-  "missing_symbols": [],
-  "rows": 250018,
-  "date_min": "2024-12-04",
-  "date_max": "2026-12-03",
+  "missing_symbols": [
+    "INVH"
+  ],
+  "rows": 250032,
+  "date_min": "2024-12-05",
+  "date_max": "2026-12-04",
   "universe_source": "spdr_spy_holdings_xlsx",
-  "spy_holdings_as_of": "02-Dec-2026",
-  "spy_raw_holding_rows": 504,
+  "spy_holdings_as_of": "03-Dec-2026",
+  "spy_raw_holding_rows": 505,
   "spy_excluded_rows": [
     {
       "name": "US DOLLAR",
