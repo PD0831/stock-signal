@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import math
 import os
@@ -12,7 +13,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from dashboard_html import BREADTH_HTML, SIGNALS_HTML, _NAV
@@ -21,7 +23,7 @@ from dashboard_html import BREADTH_HTML, SIGNALS_HTML, _NAV
 SNAPSHOT_SCHEMA_VERSION = 1
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
 _SNAPSHOT_FILES = {"dashboard": "dashboard_snapshot.json", "breadth": "breadth_15m.json"}
-_snapshot_cache: dict[Path, tuple[int, int, dict[str, Any]]] = {}
+_snapshot_cache: dict[Path, tuple[tuple[int, ...], dict[str, Any]]] = {}
 
 
 class SnapshotUnavailable(ValueError):
@@ -116,10 +118,10 @@ def _decode_snapshot(path: Path, name: str) -> dict[str, Any]:
         stat = path.stat()
     except OSError as exc:
         raise SnapshotUnavailable(f"{name}: snapshot is unavailable: {exc}") from exc
-    cache_key = (stat.st_mtime_ns, stat.st_size)
+    cache_key = (stat.st_ino, stat.st_ctime_ns, stat.st_mtime_ns, stat.st_size)
     cached = _snapshot_cache.get(path)
-    if cached is not None and cached[:2] == cache_key:
-        return copy.deepcopy(cached[2])
+    if cached is not None and cached[0] == cache_key:
+        return cached[1]
     try:
         payload = json.loads(
             path.read_text(encoding="utf-8"),
@@ -152,8 +154,8 @@ def _decode_snapshot(path: Path, name: str) -> dict[str, Any]:
     (_validate_dashboard if name == "dashboard" else _validate_breadth)(payload)
     _validate_quality(payload["quality"], name)
     _require_finite_numbers(payload, name)
-    _snapshot_cache[path] = (*cache_key, payload)
-    return copy.deepcopy(payload)
+    _snapshot_cache[path] = (cache_key, payload)
+    return payload
 
 
 def _validate_provenance(payload: dict[str, Any], name: str) -> None:
@@ -215,46 +217,94 @@ def _is_stale(payload: dict[str, Any], now: datetime | None = None) -> bool:
     return (now or datetime.now(timezone.utc)).astimezone(timezone.utc) > fresh_until.astimezone(timezone.utc)
 
 
-def load_snapshot(name: str) -> dict[str, Any]:
+# Cached dictionaries are private and read-only. Serve immutable serialized
+# variants, invalidating on either file changing or freshness expiring.
+# Only complete entries are published. Concurrent misses may do the same work,
+# but a view can only be reused with the exact same pair of source objects.
+_variants = {}
+
+
+def _view(name: str, preview: bool = False):
     if name not in _SNAPSHOT_FILES:
         raise SnapshotUnavailable(f"unknown snapshot {name!r}")
     pair = _snapshot_pair()
-    payload = pair[name]
+    source = pair[name]
+    expired = _is_stale(source)
+    key = (name, preview)
+    old = _variants.get(key)
+    if old and old[0] is pair["dashboard"] and old[1] is pair["breadth"] and old[2] == expired:
+        return old[3]
+
     records = pair["breadth"]["records"]
-    payload["data_as_of"] = max((r["t"] for r in records), key=lambda t: datetime.fromisoformat(t.replace("Z", "+00:00")), default=None)
-    payload["stale"] = _is_stale(payload)
-    if payload["data_as_of"] and payload["quality"]["session_status"] == "open":
-        generated = datetime.fromisoformat(payload["generated_at"].replace("Z", "+00:00"))
-        source_time = datetime.fromisoformat(payload["data_as_of"].replace("Z", "+00:00"))
-        payload["stale"] = payload["stale"] or generated - source_time > timedelta(minutes=45)
-    return payload
+    def timestamp(record):
+        return datetime.fromisoformat(record["t"].replace("Z", "+00:00"))
+
+    latest = max(records, key=timestamp, default=None)
+    payload = dict(source, stale=expired, data_as_of=latest["t"] if latest else None)
+    if latest and source["quality"]["session_status"] == "open":
+        generated = datetime.fromisoformat(source["generated_at"].replace("Z", "+00:00"))
+        payload["stale"] |= generated - timestamp(latest) > timedelta(minutes=45)
+    if preview:
+        # Compact chart series, never expose the full history on the landing page.
+        recent = sorted(records, key=timestamp)[-160:]
+        payload["trend"] = [[r["t"], r.get("s"), r.get("bd")] for r in recent]
+    raw = JSONResponse(payload).body
+    tag = 'W/"' + hashlib.sha256(raw).hexdigest() + '"'
+    template = SIGNALS_HTML if name == "dashboard" else BREADTH_HTML
+    html = None
+    if preview or name == "breadth":
+        # JSON in a non-executable script must not be able to close its tag.
+        safe = raw.replace(b"<", b"\\u003c").decode()
+        block = f"""<script type="application/json" id="snapshot" data-tag='{tag}'>{safe}</script>"""
+        html = template.replace("<!--snapshot-->", block, 1).encode()
+    view = (payload, raw, tag, html)
+    _variants[key] = (pair["dashboard"], pair["breadth"], expired, view)
+    return view
+
+
+def load_snapshot(name: str) -> dict[str, Any]:
+    return copy.deepcopy(_view(name)[0])
 
 
 app = FastAPI(title="MVS Dashboard")
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=4)
+
+
+def _page(name: str) -> HTMLResponse:
+    try:
+        body = _view(name, preview=name == "dashboard")[3]
+    except SnapshotUnavailable:
+        # Still serve the interactive shell, which can retry the API.
+        body = SIGNALS_HTML if name == "dashboard" else BREADTH_HTML
+    return HTMLResponse(body, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/", response_class=HTMLResponse)
-def signals_page() -> str:
-    return SIGNALS_HTML
+def signals_page() -> HTMLResponse:
+    return _page("dashboard")
 
 
 @app.get("/breadth", response_class=HTMLResponse)
-def breadth_page() -> str:
-    return BREADTH_HTML
+def breadth_page() -> HTMLResponse:
+    return _page("breadth")
 
 
-def _snapshot_response(name: str) -> JSONResponse:
+def _snapshot_response(name: str, request: Request, preview: bool = False) -> Response:
     try:
-        return JSONResponse(load_snapshot(name), headers={"Cache-Control": "no-store"})
+        _, raw, tag, _ = _view(name, preview)
     except SnapshotUnavailable as exc:
         return JSONResponse({"available": False, "error": str(exc)}, status_code=503, headers={"Cache-Control": "no-store"})
+    headers = {"Cache-Control": "no-store", "ETag": tag}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=headers)
+    return Response(raw, media_type="application/json", headers=headers)
 
 
 @app.get("/api/signals")
-def signals_api() -> JSONResponse:
-    return _snapshot_response("dashboard")
+def signals_api(request: Request, preview: bool = False) -> Response:
+    return _snapshot_response("dashboard", request, preview)
 
 
 @app.get("/api/breadth")
-def breadth_api() -> JSONResponse:
-    return _snapshot_response("breadth")
+def breadth_api(request: Request) -> Response:
+    return _snapshot_response("breadth", request)

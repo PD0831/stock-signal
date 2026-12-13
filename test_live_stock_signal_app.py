@@ -587,3 +587,49 @@ def test_snapshot_responses_prevent_caching_and_expose_data_age(tmp_path, monkey
         assert response.headers['cache-control']=='no-store'
         assert response.json()['data_as_of']=='2026-09-18T19:15:00Z'
         assert response.json()['stale'] is True
+
+
+def test_bootstrap_is_inert_and_matches_poll_response(tmp_path, monkeypatch):
+    dashboard, breadth = _write_pair(tmp_path)
+    danger = "</script><script>alert('unsafe')</script>"
+    for name, payload in [('dashboard_snapshot', dashboard), ('breadth_15m', breadth)]:
+        payload['quality']['note'] = danger
+        (tmp_path / f'{name}.json').write_text(json.dumps(payload))
+    client = TestClient(_import_app(monkeypatch, tmp_path).app)
+    for page, api in [('/', '/api/signals?preview=true'), ('/breadth', '/api/breadth')]:
+        html = client.get(page)
+        assert html.headers['cache-control'] == 'no-store'
+        assert danger not in html.text
+        embedded = re.search(r"""id="snapshot" data-tag='([^']+)'>(.*?)</script>""", html.text)
+        response = client.get(api)
+        assert json.loads(embedded[2]) == response.json()
+        assert response.headers['etag'] == embedded[1]
+        same = client.get(api, headers={'If-None-Match': embedded[1]})
+        assert same.status_code == 304 and not same.content
+
+
+def test_revalidation_tracks_expiry_changed_files_and_errors(tmp_path, monkeypatch):
+    dashboard, breadth = _write_pair(tmp_path)
+    module = _import_app(monkeypatch, tmp_path)
+    client = TestClient(module.app)
+    url = '/api/signals?preview=true'
+    tag = client.get(url).headers['etag']
+    monkeypatch.setattr(module, '_is_stale', lambda _: True)
+    expired = client.get(url, headers={'If-None-Match': tag})
+    assert expired.status_code == 200 and expired.json()['stale']
+    path = tmp_path / 'breadth_15m.json'
+    breadth['records'] = [{'t': dashboard['generated_at'], 's': 30, 'bd': 40}]
+    path.write_text(json.dumps(breadth))
+    changed = client.get(url, headers={'If-None-Match': expired.headers['etag']})
+    assert changed.status_code == 200 and changed.json()['trend'][0][1:] == [30, 40]
+    assert 'trend' not in client.get('/api/signals').json()
+    path.write_text('{')
+    assert client.get(url, headers={'If-None-Match': changed.headers['etag']}).status_code == 503
+    assert 'id="snapshot"' not in client.get('/').text
+
+
+def test_cached_views_do_not_leak_mutation(tmp_path, monkeypatch):
+    _write_pair(tmp_path)
+    module = _import_app(monkeypatch, tmp_path)
+    module.load_snapshot('breadth')['records'].append({'bad': 1})
+    assert module.load_snapshot('breadth')['records'] == []
