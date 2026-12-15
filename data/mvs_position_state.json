@@ -4,7 +4,7 @@
   "entry_signal": null,
   "signal_date": null,
   "execution_date": null,
-  "source_as_of": "2026-12-14",
+  "source_as_of": "2026-12-15",
   "source_status": "Flat",
   "source": "mvs-strategy",
   "position": "flat",
@@ -28,7 +28,7 @@
     "partial_take_profit_arms": null,
     "long": {
       "ready": false,
-      "net_momentum": -5.36,
+      "net_momentum": -8.75,
       "trigger": 5.0,
       "blocked_by": [
         "strong_above_breakdown",
@@ -38,7 +38,7 @@
     },
     "dip_long": {
       "ready": false,
-      "breakdown": 53.09,
+      "breakdown": 56.27,
       "trigger": 76.0,
       "blocked_by": [
         "breakdown"
@@ -46,36 +46,36 @@
     },
     "risk_off": {
       "ready": false,
-      "net_momentum": -5.36,
+      "net_momentum": -8.75,
       "trigger": -5.0,
-      "breakdown": 53.09,
-      "strong": 22.06,
+      "breakdown": 56.27,
+      "strong": 16.69,
       "blocked_by": []
     },
     "gap_short": {
       "ready": false,
-      "in_window": false,
-      "days_below": 0,
+      "in_window": true,
+      "days_below": 1,
       "days_required": 2,
-      "threshold": null,
-      "gap_class": null,
+      "threshold": 26931.6355,
+      "gap_class": "A",
       "blocked_by": [
-        "not_in_gap"
+        "days_below"
       ]
     }
   },
   "market": {
-    "close": 26041.9,
-    "strong": 22.06,
-    "breakdown": 53.09,
-    "net_momentum": -5.36,
-    "ntss": -0.017957,
+    "close": 25771.9,
+    "strong": 16.69,
+    "breakdown": 56.27,
+    "net_momentum": -8.75,
+    "ntss": -0.016647,
     "vix_state": "yellow",
-    "trend_ema": 28090.312
+    "trend_ema": 28067.2432
   },
   "sizing_mode": "cash",
   "data_source": "tvdatafeed",
   "degraded": false,
   "degraded_reason": null,
-  "as_of": "2026-12-14"
+  "as_of": "2026-12-15"
 }
