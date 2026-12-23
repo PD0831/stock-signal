@@ -4,7 +4,7 @@
   "entry_signal": null,
   "signal_date": null,
   "execution_date": null,
-  "source_as_of": "2026-12-21",
+  "source_as_of": "2026-12-23",
   "source_status": "Flat",
   "source": "mvs-strategy",
   "position": "flat",
@@ -28,16 +28,15 @@
     "partial_take_profit_arms": null,
     "long": {
       "ready": false,
-      "net_momentum": -1.2,
+      "net_momentum": 6.56,
       "trigger": 5.0,
       "blocked_by": [
-        "strong_above_breakdown",
-        "net_momentum"
+        "strong_above_breakdown"
       ]
     },
     "dip_long": {
       "ready": false,
-      "breakdown": 48.51,
+      "breakdown": 45.33,
       "trigger": 76.0,
       "blocked_by": [
         "breakdown"
@@ -45,10 +44,10 @@
     },
     "risk_off": {
       "ready": false,
-      "net_momentum": -1.2,
+      "net_momentum": 6.56,
       "trigger": -5.0,
-      "breakdown": 48.51,
-      "strong": 41.74,
+      "breakdown": 45.33,
+      "strong": 45.12,
       "blocked_by": [
         "breakdown_above_limit",
         "net_momentum"
@@ -68,17 +67,17 @@
     }
   },
   "market": {
-    "close": 27846.9,
-    "strong": 41.74,
-    "breakdown": 48.51,
-    "net_momentum": -1.2,
-    "ntss": -0.145299,
+    "close": 27942.4,
+    "strong": 45.12,
+    "breakdown": 45.33,
+    "net_momentum": 6.56,
+    "ntss": -0.181628,
     "vix_state": "green",
-    "trend_ema": 28036.1773
+    "trend_ema": 28030.6143
   },
   "sizing_mode": "cash",
-  "data_source": "degraded:stale_committed",
-  "degraded": true,
-  "degraded_reason": "incomplete 2026-12-22: missing INDEX:S5TH, INDEX:S5FI, INDEX:S5TW",
-  "as_of": "2026-12-21"
+  "data_source": "tvdatafeed",
+  "degraded": false,
+  "degraded_reason": null,
+  "as_of": "2026-12-23"
 }
