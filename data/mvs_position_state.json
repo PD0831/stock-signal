@@ -4,7 +4,7 @@
   "entry_signal": "Long",
   "signal_date": "2026-12-24",
   "execution_date": "2026-12-28",
-  "source_as_of": "2026-12-28",
+  "source_as_of": "2026-12-29",
   "source_status": "Offen",
   "source": "mvs-strategy",
   "position": "Long",
@@ -28,7 +28,7 @@
     "partial_take_profit_arms": "close_below_trend_ema",
     "long": {
       "ready": false,
-      "net_momentum": 2.99,
+      "net_momentum": 0.39,
       "trigger": 5.0,
       "blocked_by": [
         "already_long",
@@ -37,7 +37,7 @@
     },
     "dip_long": {
       "ready": false,
-      "breakdown": 34.4,
+      "breakdown": 35.0,
       "trigger": 76.0,
       "blocked_by": [
         "already_long",
@@ -46,10 +46,10 @@
     },
     "risk_off": {
       "ready": false,
-      "net_momentum": 2.99,
+      "net_momentum": 0.39,
       "trigger": -5.0,
-      "breakdown": 34.4,
-      "strong": 51.68,
+      "breakdown": 35.0,
+      "strong": 50.09,
       "blocked_by": [
         "breakdown_above_strong",
         "breakdown_above_limit",
@@ -69,17 +69,17 @@
     }
   },
   "market": {
-    "close": 27930.9,
-    "strong": 51.68,
-    "breakdown": 34.4,
-    "net_momentum": 2.99,
-    "ntss": -0.154521,
+    "close": 27737.5,
+    "strong": 50.09,
+    "breakdown": 35.0,
+    "net_momentum": 0.39,
+    "ntss": -0.157182,
     "vix_state": "green",
-    "trend_ema": 28027.1738
+    "trend_ema": 28024.2915
   },
   "sizing_mode": "regular_long",
   "data_source": "tvdatafeed",
   "degraded": false,
   "degraded_reason": null,
-  "as_of": "2026-12-28"
+  "as_of": "2026-12-29"
 }
